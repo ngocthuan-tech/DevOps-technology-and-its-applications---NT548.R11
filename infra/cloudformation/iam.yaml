@@ -7,10 +7,20 @@ Parameters:
   ProjectName:
     Type: String
     Default: nt548
-  GitHubRepo:
+  GitHubOwner:
     Type: String
-    Default: ngocthuan-tech/DevOps-technology-and-its-applications---NT548.R11
-    Description: owner/repo được phép nhận role (phải ĐÚNG chữ hoa/thường)
+    Default: ngocthuan-tech
+  GitHubOwnerId:
+    Type: String
+    Default: "231268527"
+    Description: ID số của tài khoản GitHub (không đổi kể cả khi đổi tên tài khoản)
+  GitHubRepoName:
+    Type: String
+    Default: DevOps-technology-and-its-applications---NT548.R11
+  GitHubRepoId:
+    Type: String
+    Default: "1425791162"
+    Description: ID số của repo (repo bị xóa rồi tạo lại cùng tên sẽ có ID khác)
   GitHubBranch:
     Type: String
     Default: main
@@ -96,7 +106,9 @@ Resources:
                 # Token phải dành cho AWS STS
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # CHỈ đúng repo này, đúng nhánh main mới nhận được role → PR/fork không push được
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepo}:ref:refs/heads/${GitHubBranch}"
+                # GitHub đưa cả ID số vào sub: repo:<owner>@<ownerId>/<repo>@<repoId>:ref:...
+                # → chống chiếm quyền khi repo bị xóa rồi người khác tạo lại đúng tên đó
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepoName}@${GitHubRepoId}:ref:refs/heads/${GitHubBranch}"      
       Policies:
         - PolicyName: ecr-push-nt548-only
           PolicyDocument:
