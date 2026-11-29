@@ -25,6 +25,8 @@ RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app.py .
+COPY templates ./templates
+COPY static ./static
 
 USER 10001
 EXPOSE 8080
