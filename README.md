@@ -43,12 +43,19 @@ ai-analyzer/         thành phần AI phân tích kết quả bảo mật
 docs/                tổng quan, phân công, báo cáo, ảnh
 ```
 
-## Ứng dụng
+## Ứng dụng: NT548 Task Board
+
+Bảng công việc (thêm, đánh dấu xong, xóa, lọc) kèm bảng **Hệ thống** hiển thị phiên bản (commit SHA), tên Pod đang phục vụ, trạng thái Redis và số lượt truy cập. Dùng để demo cân bằng tải giữa các Pod và rolling update theo GitOps.
+
+```
+Trình duyệt ──► frontend (Flask, 8080) ──/api/*──► api (Flask, 5000) ──► redis (6379)
+               giao diện + chuyển tiếp           REST API công việc       lưu dữ liệu
+```
 
 | Service | Cổng | Endpoint |
 |---|---|---|
-| frontend | 8080 | `/`, `/health` |
-| api | 5000 | `/api/visits`, `/api/info`, `/health` (liveness), `/ready` (readiness) |
+| frontend | 8080 | `/` (giao diện), `/health`, `/api/*` (chuyển tiếp sang api) |
+| api | 5000 | `/health` (liveness), `/ready` (readiness), `/api/info`, `/api/visits`, `GET/POST /api/tasks`, `PATCH/DELETE /api/tasks/<id>` |
 | redis | 6379 | image chính thức `redis:7.4-alpine` |
 
 Biến môi trường: `APP_VERSION` (CI gắn = commit SHA), `API_URL`, `REDIS_HOST`, `REDIS_PORT`.
