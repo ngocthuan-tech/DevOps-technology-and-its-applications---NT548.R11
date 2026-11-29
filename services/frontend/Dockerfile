@@ -15,6 +15,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
+# Phiên bản của image = commit SHA, CI truyền vào bằng --build-arg APP_VERSION=<sha>
+# → image tự biết mình là bản nào, frontend hiển thị ra trang (dùng khi demo GitOps)
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+
 RUN useradd --create-home --uid 10001 appuser
 
 WORKDIR /app

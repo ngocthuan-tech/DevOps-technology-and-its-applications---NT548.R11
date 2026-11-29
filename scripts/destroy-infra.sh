@@ -3,6 +3,7 @@
 #   ./scripts/destroy-infra.sh          → xóa eks + network (giữ iam, ecr vì gần như miễn phí)
 #   ./scripts/destroy-infra.sh --all    → xóa sạch cả 4 stack (dùng ngày 02/12)
 set -euo pipefail
+export AWS_CLI_FILE_ENCODING=UTF-8
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PROJECT="nt548"

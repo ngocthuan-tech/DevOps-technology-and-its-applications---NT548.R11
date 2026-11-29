@@ -5,6 +5,7 @@
 #   ./scripts/deploy-infra.sh
 # Tùy chọn: CREATE_OIDC=false OIDC_ARN=<arn có sẵn> ./scripts/deploy-infra.sh
 set -euo pipefail
+export AWS_CLI_FILE_ENCODING=UTF-8
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PROJECT="nt548"
