@@ -1,0 +1,4 @@
+# Giữ kiểu xuống dòng LF cho file chạy trên Linux (bash, GitHub Actions, Kubernetes)
+*.sh   text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
