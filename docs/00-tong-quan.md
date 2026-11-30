@@ -19,7 +19,7 @@
 Dev mở PR hoặc push vào main (repo nt548-app)
   │
   ▼ GitHub Actions (.github/workflows/ci.yml)
-  [test]            pytest + coverage                                  (Thuận)
+  [test]            Go: go test + coverage; Python: cài thư viện + kiểm tra cú pháp  (Thuận)
   [sonar]           SonarCloud phân tích code → Quality Gate. FAIL = DỪNG   (TV1)
   [build-scan-push] build image multi-stage → Trivy xuất JSON →
                     Trivy chặn HIGH/CRITICAL đã có bản vá. FAIL = DỪNG       (Thuận + TV1)
@@ -32,8 +32,8 @@ Dev mở PR hoặc push vào main (repo nt548-app)
   ▼ Repo nt548-gitops (Git = trạng thái mong muốn)
   ArgoCD (chạy trong EKS) thấy Git thay đổi → tự sync
   │
-  ▼ EKS "nt548-eks" (2 node t3.medium ở private subnet)
-  namespace app        : frontend (Service LoadBalancer) → api → redis
+  ▼ EKS "nt548-eks" (3 node t3.medium ở private subnet)
+  namespace app        : Online Boutique: 11 microservice + Redis; frontend-external (LoadBalancer)
   namespace argocd     : ArgoCD
   namespace monitoring : Prometheus + Grafana                          (TV3)
 
@@ -51,8 +51,8 @@ Hạ tầng bên dưới: CloudFormation gồm 4 stack network / iam / eks / ecr
 | Hạng mục | Chốt | Ghi chú |
 |---|---|---|
 | Region AWS | `ap-southeast-1` (Singapore) | Mọi tài nguyên đều ở region này |
-| App | Tự viết, 3 service: `frontend` (Python Flask), `api` (Python Flask), `redis` (image chính thức) | CI chỉ build `frontend` và `api` |
-| Ngôn ngữ / phiên bản | Python **3.12**, pytest, pytest-cov | |
+| App | **Online Boutique v0.10.7** (Google, Apache 2.0): 11 microservice + Redis. Thầy không yêu cầu tự viết app | Nhóm **build từ mã nguồn 2 service**: `frontend` (Go) và `recommendationservice` (Python). 9 service còn lại dùng image gốc đã ghim phiên bản |
+| Ngôn ngữ / phiên bản | Go (theo `go.mod`), Python **3.14** (theo Dockerfile gốc) | |
 | IaC | **CloudFormation**, 4 template độc lập | Không dùng Terraform |
 | Container registry | Amazon ECR | |
 | CI | GitHub Actions | |
@@ -62,9 +62,9 @@ Hạ tầng bên dưới: CloudFormation gồm 4 stack network / iam / eks / ecr
 | GitOps | **ArgoCD** + **Kustomize** | Mô hình app-of-apps |
 | Monitoring | **kube-prometheus-stack** (Helm chart, cài qua ArgoCD) | Không bật lưu trữ bền (persistence) |
 | Kubernetes | EKS, **phiên bản mới nhất còn trong standard support** | Không dùng bản extended support (đắt hơn 6 lần) |
-| Node | Managed Node Group, **2 × t3.medium**, private subnet | Mỗi node tối đa 17 Pod |
+| Node | Managed Node Group, **3 × t3.medium**, private subnet | Mỗi node tối đa 17 Pod → 51 Pod. Online Boutique ~12 Pod + ArgoCD ~7 + monitoring ~6 + hệ thống ~9 |
 | Truy cập ArgoCD và Grafana | `kubectl port-forward` | **Không** mở LoadBalancer cho ArgoCD hay Grafana |
-| Mở app ra internet | `Service type: LoadBalancer` cho `frontend` | Không cài AWS Load Balancer Controller (giữ phạm vi B) |
+| Mở app ra internet | Service `frontend-external` (type LoadBalancer, có sẵn trong manifest gốc) | Không cài AWS Load Balancer Controller (giữ phạm vi B) |
 
 ## 4. Kiến trúc mạng AWS (đúng chuẩn)
 
@@ -86,8 +86,9 @@ Link: https://github.com/ngocthuan-tech/DevOps-technology-and-its-applications--
 ```
 nt548-app/
 ├── services/
-│   ├── frontend/        app.py, requirements.txt, requirements-dev.txt, tests/, Dockerfile   (Thuận)
-│   └── api/             app.py, requirements.txt, requirements-dev.txt, tests/, Dockerfile   (Thuận)
+│   ├── frontend/                mã nguồn Go của Online Boutique (giữ nguyên bản gốc)    (Thuận)
+│   ├── recommendationservice/   mã nguồn Python của Online Boutique (giữ nguyên)        (Thuận)
+│   └── README.md, LICENSE-online-boutique   ghi nguồn và giấy phép
 ├── infra/cloudformation/ network.yaml, iam.yaml, eks.yaml, ecr.yaml                          (Thuận)
 ├── scripts/             deploy-infra.sh, destroy-infra.sh, bootstrap-argocd.sh                (Thuận)
 ├── ai-analyzer/         analyze.py, ..., prompts/, samples/, tests/, README.md                (TV2)
@@ -113,8 +114,9 @@ nt548-gitops/
 │       ├── microservices.yaml            Application → microservices/                (Thuận)
 │       ├── monitoring.yaml               Application → chart kube-prometheus-stack    (TV3)
 │       └── monitoring-dashboards.yaml    Application → monitoring/dashboards/         (TV3)
-├── microservices/                        Kustomize: namespace, deployment, service    (Thuận)
-│   └── kustomization.yaml                ← CI sửa image tag ở ĐÂY
+├── microservices/                                                                     (Thuận)
+│   ├── online-boutique.yaml              manifest gốc Online Boutique v0.10.7 (không sửa)
+│   └── kustomization.yaml                ← namespace app; CI thêm/sửa image tag ở ĐÂY
 └── monitoring/
     └── dashboards/                       ConfigMap dashboard Grafana                  (TV3)
 ```
@@ -126,9 +128,9 @@ nt548-gitops/
 | CloudFormation stacks | `nt548-network`, `nt548-iam`, `nt548-eks`, `nt548-ecr` |
 | EKS cluster | `nt548-eks` |
 | Node group | `nt548-nodes` |
-| ECR repositories | `nt548/frontend`, `nt548/api` |
+| ECR repositories | `nt548/frontend`, `nt548/recommendationservice` |
 | Namespaces | `app`, `argocd`, `monitoring` |
-| Tên Kubernetes Service | `frontend` (port 80 → 8080), `api` (port 5000), `redis` (6379) |
+| Tên Kubernetes Service | Theo manifest gốc Online Boutique; cửa vào là `frontend-external` (LoadBalancer, port 80 → 8080), nội bộ là `frontend` |
 | Image tag | **Full commit SHA** (`${{ github.sha }}`). **Cấm dùng `latest`** |
 | Tag AWS trên mọi tài nguyên | `Project=nt548` |
 
@@ -136,117 +138,20 @@ nt548-gitops/
 
 | Job | Chạy khi | Người phụ trách | Artifact xuất ra |
 |---|---|---|---|
-| `test` | PR + push main | Thuận | `coverage-frontend`, `coverage-api` (file `coverage-<svc>.xml`) |
+| `test` (matrix 2 service) | PR + push main | Thuận | `coverage-frontend` (file `services/frontend/coverage-frontend.out`, định dạng Go) |
 | `sonar` (needs: test) | PR + push main | TV1 | `report-sonar` (các file `sonar-issues.json`, `sonar-hotspots.json`, `sonar-qualitygate.json`) |
-| `build-scan-push` (needs: sonar, matrix 2 service) | PR + push main; **chỉ push ECR khi push main** | Thuận + TV1 (bước Trivy) | `report-trivy-frontend`, `report-trivy-api` (file `trivy-<svc>.json`) |
+| `build-scan-push` (needs: sonar, matrix 2 service) | PR + push main; **chỉ push ECR khi push main** | Thuận + TV1 (bước Trivy) | `report-trivy-frontend`, `report-trivy-recommendationservice` (file `trivy-<svc>.json`) |
 | `ai-report` (needs: sonar, build-scan-push, `if: always()`) | PR + push main | TV2 | `ai-security-report` (file `ai-security-report.md`) |
 | `update-gitops` (needs: build-scan-push) | **chỉ push main** | Thuận | (commit vào nt548-gitops) |
 
 **Quy tắc đặt tên artifact:** mọi báo cáo bảo mật đều có tiền tố `report-`. Nhờ vậy job `ai-report` tải về bằng `pattern: report-*` cùng `merge-multiple: true` và nhận tất cả file vào thư mục `reports/`.
 
-**Khung `ci.yml`** (Thuận hoàn thiện; TV1 và TV2 chỉ sửa trong khối có tên mình, và sửa qua PR):
-
-```yaml
-name: ci
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-env:
-  AWS_REGION: ap-southeast-1
-  PYTHON_VERSION: "3.12"
-
-jobs:
-  # ===== [Thuận] =====
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        service: [frontend, api]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "${{ env.PYTHON_VERSION }}" }
-      - run: pip install -r services/${{ matrix.service }}/requirements.txt -r services/${{ matrix.service }}/requirements-dev.txt
-      - run: pytest services/${{ matrix.service }} --cov=services/${{ matrix.service }} --cov-report=xml:coverage-${{ matrix.service }}.xml
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-${{ matrix.service }}
-          path: coverage-${{ matrix.service }}.xml
-
-  # ===== [TV1] BẮT ĐẦU: job sonar =====
-  sonar:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "TV1 điền theo file 01"
-  # ===== [TV1] KẾT THÚC =====
-
-  # ===== [Thuận] build/push; bước Trivy là của [TV1] =====
-  build-scan-push:
-    needs: sonar
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write          # cần cho OIDC
-    strategy:
-      fail-fast: false         # service này lỗi thì service kia vẫn được quét, AI có đủ dữ liệu
-      matrix:
-        service: [frontend, api]
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build image (multi-stage)
-        run: docker build -t local/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
-      # --- [TV1] ---
-      - uses: ./.github/actions/trivy-scan
-        with:
-          image-ref: local/${{ matrix.service }}:${{ github.sha }}
-          service: ${{ matrix.service }}
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: report-trivy-${{ matrix.service }}
-          path: reports/trivy-${{ matrix.service }}.json
-          if-no-files-found: ignore
-      # --- [Thuận] chỉ push khi là push vào main ---
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          IMAGE=${{ steps.ecr.outputs.registry }}/nt548/${{ matrix.service }}:${{ github.sha }}
-          docker tag local/${{ matrix.service }}:${{ github.sha }} "$IMAGE"
-          docker push "$IMAGE"
-
-  # ===== [TV2] BẮT ĐẦU: job ai-report =====
-  ai-report:
-    needs: [sonar, build-scan-push]
-    if: always()
-    runs-on: ubuntu-latest
-    continue-on-error: true    # AI lỗi cũng không làm đỏ pipeline
-    steps:
-      - run: echo "TV2 điền theo file 02"
-  # ===== [TV2] KẾT THÚC =====
-
-  # ===== [Thuận] =====
-  update-gitops:
-    needs: build-scan-push
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Checkout nt548-gitops bằng GITOPS_TOKEN → kustomize edit set image → commit, push"
-```
+**File `ci.yml` thật nằm ở `.github/workflows/ci.yml`** (Thuận). TV1 và TV2 chỉ sửa trong khối có tên mình (`# ===== [TV1] BẮT ĐẦU ... KẾT THÚC`), và sửa qua PR. Tóm tắt:
+- `test`: matrix `[frontend, recommendationservice]`. Frontend (Go) chạy `go test ./... -coverprofile=coverage-frontend.out`; recommendationservice (Python) cài `requirements.txt` và `python -m compileall`.
+- `sonar`: chỗ chờ cho TV1.
+- `build-scan-push`: build bằng Dockerfile gốc của từng service; chỗ chờ bước Trivy của TV1; chỉ khi push `main` mới đăng nhập AWS (OIDC) và push ECR `nt548/<service>:<commit SHA>`.
+- `ai-report`: chỗ chờ cho TV2.
+- `update-gitops`: `kustomize edit set image <image gốc>=<ECR>/nt548/<service>:<SHA>` trong repo gitops.
 
 > Các phiên bản action (`@v4`, `@v5`…) phải được kiểm tra lại với bản mới nhất khi viết. Action bên thứ ba (Sonar, Trivy) phải **ghim một phiên bản cụ thể**, không dùng `@master`.
 
@@ -254,7 +159,7 @@ jobs:
 
 | File | Ai tạo | Định dạng |
 |---|---|---|
-| `reports/trivy-frontend.json`, `reports/trivy-api.json` | TV1 | Định dạng JSON gốc của Trivy (`--format json`), mọi mức độ, **gồm cả lỗi chưa có bản vá** |
+| `reports/trivy-frontend.json`, `reports/trivy-recommendationservice.json` | TV1 | Định dạng JSON gốc của Trivy (`--format json`), mọi mức độ, **gồm cả lỗi chưa có bản vá** |
 | `reports/sonar-issues.json` | TV1 | Kết quả gốc của API `GET /api/issues/search` |
 | `reports/sonar-hotspots.json` | TV1 | Kết quả gốc của API `GET /api/hotspots/search` |
 | `reports/sonar-qualitygate.json` | TV1 | Kết quả gốc của API `GET /api/qualitygates/project_status` |
@@ -287,16 +192,16 @@ Chỉ Thuận thêm vào GitHub (Settings → Secrets and variables → Actions)
 
 | Người | Phần việc | File hướng dẫn |
 |---|---|---|
-| **Thuận** (hạ tầng + tích hợp, giữ quyền merge) | App mẫu + Dockerfile multi-stage; CloudFormation 4 stack; OIDC + IAM; khung `ci.yml`, push ECR, update-gitops; repo gitops + ArgoCD; quản lý tài khoản AWS, budget, bật/tắt cluster | File này |
+| **Thuận** (hạ tầng + tích hợp, giữ quyền merge) | Đưa Online Boutique vào pipeline; CloudFormation 4 stack; OIDC + IAM; khung `ci.yml`, push ECR, update-gitops; repo gitops + ArgoCD; quản lý tài khoản AWS, budget, bật/tắt cluster | File này |
 | **TV1** – DevSecOps + **Ghép báo cáo** | SonarCloud + Quality Gate; Trivy composite action; JSON cho AI; kịch bản demo "bị chặn"; **khung báo cáo, ghép báo cáo hoàn chỉnh** | `01-TV1-DEVSECOPS-SONAR-TRIVY.md` |
 | **TV2** – AI + **Slide** | AI Security Analyzer (Python + Gemini); job `ai-report`; comment vào PR; **sơ đồ kiến trúc, slide, kịch bản demo** | `02-TV2-AI-SECURITY-ANALYZER.md` |
 | **TV3** – Monitoring + Quét IaC + Vận hành demo | kube-prometheus-stack qua ArgoCD; dashboard Grafana; **workflow `iac-lint` (cfn-lint + Checkov)**; **chạy phần demo giám sát, quay video demo dự phòng**. **Không viết báo cáo**, chỉ giao ghi chú kỹ thuật + ảnh | `03-TV3-MONITORING-IAC-LINT.md` |
 
 **Tiêu chí hoàn thành phần của Thuận:**
 - `deploy-infra.sh` dựng đủ 4 stack bằng một lệnh. `destroy-infra.sh` xóa sạch, không để sót tài nguyên.
-- `kubectl get nodes` thấy 2 node `Ready` ở private subnet.
+- `kubectl get nodes` thấy 3 node `Ready` ở private subnet.
 - Push vào main thì image có tag SHA xuất hiện trong ECR, và `kustomization.yaml` trong repo gitops được cập nhật tự động.
-- ArgoCD tự sync, frontend hiển thị phiên bản mới (biến môi trường `APP_VERSION` lấy từ image tag).
+- ArgoCD tự sync: Deployment `frontend` và `recommendationservice` chạy image tag mới từ ECR (`kubectl get deploy -n app -o wide`).
 - TV3 dùng được `kubectl` nhờ EKS Access Entry (policy `AmazonEKSEditPolicy`).
 
 ## 7. Lịch 14 ngày và mốc tích hợp
@@ -324,11 +229,11 @@ Chỉ Thuận thêm vào GitHub (Settings → Secrets and variables → Actions)
 | Thành phần | Khoảng |
 |---|---|
 | EKS control plane | ~$0.10/giờ |
-| 2 × t3.medium | ~$0.05/giờ mỗi node |
+| 3 × t3.medium | ~$0.05/giờ mỗi node |
 | NAT Gateway | ~$0.05–0.06/giờ, cộng phí theo GB dữ liệu đi qua |
 | Load Balancer của frontend | ~$0.025–0.03/giờ |
 | Public IPv4 (EIP của NAT, IP của LB) | ~$0.005/giờ mỗi IP |
-| **Tổng** | **~$0.30/giờ → ~$7/ngày → ~$220/tháng nếu quên tắt** |
+| **Tổng** | **~$0.35/giờ → ~$8/ngày → ~$250/tháng nếu quên tắt** |
 
 Mỗi phiên làm việc 4 giờ tốn khoảng $1–1.5. Cả đồ án dự kiến khoảng $10–20.
 

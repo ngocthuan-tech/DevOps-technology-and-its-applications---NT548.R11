@@ -67,7 +67,7 @@ test → [sonar] (BẠN) → build-scan-push: build → [trivy-scan] (BẠN) →
 
 | # | File hoặc kết quả | Tiêu chí hoàn thành |
 |---|---|---|
-| 1 | `ai-analyzer/samples/trivy-api.json`, `trivy-frontend.json` | **Giao cho TV2 trước 21/11.** Lấy từ Trivy chạy local |
+| 1 | `ai-analyzer/samples/trivy-recommendationservice.json`, `trivy-frontend.json` | **Giao cho TV2 trước 21/11.** Lấy từ Trivy chạy local |
 | 2 | `sonar-project.properties` | Sonar nhận đúng code, test và coverage (> 0%) |
 | 3 | Job `sonar` trong `ci.yml` | Chạy trên PR, chờ Quality Gate, upload artifact `report-sonar` |
 | 4 | `.github/actions/trivy-scan/action.yml` | Tạo `reports/trivy-<svc>.json`, rồi chặn khi có HIGH/CRITICAL đã có bản vá |
@@ -91,7 +91,7 @@ test → [sonar] (BẠN) → build-scan-push: build → [trivy-scan] (BẠN) →
    trivy image --format json -o trivy-sample.json nginx:1.19
    ```
 3. Mở file JSON, tìm cấu trúc `Results[].Vulnerabilities[]` và các trường `VulnerabilityID`, `PkgName`, `InstalledVersion`, `FixedVersion`, `Severity`, `Title`.
-4. Khi Thuận đã có Dockerfile, build image `api` và `frontend` ở máy rồi quét để tạo mẫu thật. Trước đó, dùng mẫu `nginx:1.19` đặt tên `trivy-api.json` để TV2 có dữ liệu làm trước.
+4. Build image `frontend` và `recommendationservice` ở máy (`docker build -t local/frontend services/frontend`, tương tự cho recommendationservice) rồi quét để tạo mẫu thật. Trước đó, dùng mẫu `nginx:1.19` đặt tên `trivy-recommendationservice.json` để TV2 có dữ liệu làm trước.
 5. **Giao mẫu cho TV2** bằng PR vào `ai-analyzer/samples/`.
 
 ### Bước 1 (22/11): Thiết lập SonarCloud
@@ -105,19 +105,24 @@ test → [sonar] (BẠN) → build-scan-push: build → [trivy-scan] (BẠN) →
 sonar.projectKey=<SONAR_PROJECT_KEY>
 sonar.organization=<SONAR_ORGANIZATION>
 
-# Code được phân tích: 2 service + thành phần AI
+# Code được phân tích: 2 service của Online Boutique (Go, Python) + thành phần AI của TV2
 sonar.sources=services,ai-analyzer
-sonar.exclusions=**/tests/**,**/samples/**
+# Bỏ code sinh tự động từ protobuf, file tĩnh, file mẫu và chính các file test
+sonar.exclusions=**/genproto/**,**/*_pb2.py,**/*_pb2_grpc.py,**/static/**,**/samples/**,**/*_test.go,**/tests/**
 
-# Test nằm trong thư mục tests/ của từng service
 sonar.tests=services,ai-analyzer
-sonar.test.inclusions=**/tests/**
+sonar.test.inclusions=**/*_test.go,**/tests/**
 
-sonar.python.version=3.12
-# File coverage do job test tạo ra (coverage-frontend.xml, coverage-api.xml)
-sonar.python.coverage.reportPaths=coverage-*.xml
+# Coverage: Go (frontend, do job test tạo ra) + Python (ai-analyzer, chạy trong job sonar)
+sonar.go.coverage.reportPaths=coverage-frontend.out
+sonar.python.coverage.reportPaths=coverage-ai.xml
+# recommendationservice là code gốc của Online Boutique, không có unit test → không tính coverage
+sonar.coverage.exclusions=services/recommendationservice/**
+sonar.python.version=3.14
 ```
-**Bẫy coverage 0%:** đường dẫn trong file coverage phải khớp với `sonar.sources`. Job `test` chạy `pytest --cov=services/<svc>` từ thư mục gốc repo. Nếu Sonar báo 0%, mở file `coverage-*.xml` ra xem thẻ `<source>` và thuộc tính `filename`.
+**Lưu ý về app:** nhóm dùng **Online Boutique** (Google, Apache 2.0). Hai service được build từ mã nguồn: `services/frontend` (Go) và `services/recommendationservice` (Python). Sonar có thể báo issue trong code gốc của Google; đó là code bên thứ ba, nhóm ghi nhận trong báo cáo chứ không sửa.
+
+**Bẫy coverage:** Quality Gate "Sonar way" đòi coverage ≥ 80% trên **code mới**. Code mới của nhóm chủ yếu là `ai-analyzer/` (TV2), nên job `sonar` phải chạy pytest của TV2 để có `coverage-ai.xml` (xem bước 3). Nếu Sonar báo coverage 0%, kiểm tra file coverage có nằm ở thư mục gốc repo khi bước scan chạy không.
 
 ### Bước 3 (23–24/11): Job `sonar` trong `ci.yml`
 Thay khối `[TV1]` trong khung ở file 00. Phiên bản action phải **ghim theo bản mới nhất trên GitHub Marketplace**:
@@ -133,7 +138,15 @@ Thay khối `[TV1]` trong khung ở file 00. Phiên bản action phải **ghim t
       - uses: actions/download-artifact@v8
         with:
           pattern: coverage-*
-          merge-multiple: true        # đặt coverage-frontend.xml, coverage-api.xml ở thư mục gốc
+          merge-multiple: true        # đặt coverage-frontend.out ở thư mục gốc
+
+      - uses: actions/setup-python@v7   # bắt buộc: pip của runner Ubuntu không cho cài thẳng vào hệ thống
+        with:
+          python-version: "3.12"
+      - name: Chạy test của ai-analyzer (TV2) để có coverage Python
+        run: |
+          pip install -r ai-analyzer/requirements.txt pytest-cov
+          pytest ai-analyzer --cov=ai-analyzer --cov-report=xml:coverage-ai.xml || true
 
       - name: SonarCloud scan + chờ Quality Gate
         uses: SonarSource/sonarqube-scan-action@<GHIM_PHIEN_BAN>
@@ -180,10 +193,10 @@ name: trivy-scan
 description: Quét CVE trong image, xuất JSON đầy đủ cho AI, rồi chặn nếu có HIGH/CRITICAL đã có bản vá
 inputs:
   image-ref:
-    description: Image đã build ở local (ví dụ local/api:<sha>)
+    description: Image đã build ở local (ví dụ local/recommendationservice:<sha>)
     required: true
   service:
-    description: Tên service (frontend | api), dùng để đặt tên file báo cáo
+    description: Tên service (frontend | recommendationservice), dùng để đặt tên file báo cáo
     required: true
   gate-severity:
     description: Các mức độ sẽ chặn
@@ -226,12 +239,12 @@ runs:
 
 ### Bước 5 (25/11): Kiểm thử trên PR
 1. Mở PR từ nhánh `feat/tv1-devsecops`.
-2. Tab Actions: job `sonar` xanh, `build-scan-push` xanh. Trong mục Artifacts phải có `report-sonar`, `report-trivy-frontend`, `report-trivy-api`.
+2. Tab Actions: job `sonar` xanh, `build-scan-push` xanh. Trong mục Artifacts phải có `report-sonar`, `report-trivy-frontend`, `report-trivy-recommendationservice`.
 3. Tải artifact về, mở JSON kiểm tra có dữ liệu.
 4. Lấy `sonar-*.json` thật, đưa vào `ai-analyzer/samples/` và **giao cho TV2** (trước 26/11).
 
 ### Bước 6 (27–28/11): Kịch bản demo "bị chặn"
-1. Tạo nhánh `demo/vulnerable`. Trong `services/api/requirements.txt`, thêm một thư viện cũ có lỗ hổng HIGH/CRITICAL **đã có bản vá**. Ví dụ `urllib3==1.26.4` (có CVE-2021-33503, đã vá ở 1.26.5).
+1. Tạo nhánh `demo/vulnerable`. Trong `services/recommendationservice/requirements.txt`, **sửa** dòng `urllib3==2.6.3` thành một bản cũ có lỗ hổng HIGH/CRITICAL **đã có bản vá**, ví dụ `urllib3==1.26.4` (CVE-2021-33503, đã vá ở 1.26.5). Phải sửa dòng có sẵn chứ không thêm dòng mới, vì pip báo lỗi nếu một thư viện bị khai báo 2 lần.
    **Quét local trước** (`trivy image ...`) để chắc chắn Trivy báo HIGH/CRITICAL và có `FixedVersion`. Nếu không thì đổi thư viện khác.
 2. Mở PR, pipeline phải **đỏ ở bước "Trivy - cổng chặn"**, không có bước push, job `ai-report` vẫn chạy.
 3. Chụp ảnh: log Trivy dạng bảng, pipeline đỏ, báo cáo AI.
@@ -249,7 +262,7 @@ runs:
 | Lỗi | Nguyên nhân | Cách sửa |
 |---|---|---|
 | "You are running CI analysis while Automatic Analysis is enabled" | Chưa tắt Automatic Analysis | Tắt trong SonarCloud |
-| Quality Gate fail vì coverage | Không có coverage hoặc đường dẫn sai | Kiểm tra `coverage-*.xml` đã được tải về chưa, kiểm tra đường dẫn |
+| Quality Gate fail vì coverage | Không có coverage hoặc đường dẫn sai | Kiểm tra `coverage-frontend.out` và `coverage-ai.xml` có ở thư mục gốc khi scan không |
 | `Not authorized` khi gọi API Sonar | Token sai hoặc thiếu quyền | Tạo lại token, kiểm tra secret |
 | Trivy không chặn dù có CVE | CVE chưa có bản vá (bị `ignore-unfixed` bỏ qua) hoặc chỉ ở mức MEDIUM | Đúng với thiết kế. Đổi thư viện demo |
 | Không thấy artifact | Sai tên, hoặc thiếu `if: always()` | Tên phải bắt đầu bằng `report-` |
