@@ -1,5 +1,11 @@
 # Pipeline CI của đồ án NT548 (xem docs/00-tong-quan.md mục 5.3)
 # Chủ sở hữu: Thuận. TV1, TV2 chỉ sửa trong khối có tên mình, và sửa qua PR.
+#
+# Ứng dụng: Online Boutique (Google, Apache 2.0). Nhóm build từ mã nguồn 2 service:
+#   - frontend               (Go)      → ECR nt548/frontend
+#   - recommendationservice  (Python)  → ECR nt548/recommendationservice
+# Các service còn lại dùng image gốc đã ghim phiên bản (xem repo nt548-gitops).
+#
 # Cần có trước khi merge file này:
 #   Secret   AWS_ROLE_ARN  (output GitHubActionsRoleArn của stack nt548-iam)
 #   Secret   GITOPS_TOKEN  (fine-grained PAT, quyền Contents: Read and write trên repo nt548-gitops)
@@ -18,29 +24,51 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-1
-  PYTHON_VERSION: "3.12"
   GITOPS_REPO: ngocthuan-tech/nt548-gitops
+  # Tên image gốc trong manifest Online Boutique; kustomize thay chúng bằng image nhóm build
+  UPSTREAM_REGISTRY: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo
 
 jobs:
-  # ===== [Thuận] Chạy unit test + đo coverage cho từng service =====
+  # ===== [Thuận] Kiểm thử từng service theo đúng ngôn ngữ của nó =====
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        service: [frontend, api]
+        service: [frontend, recommendationservice]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+
+      # --- frontend: Go → chạy unit test có sẵn + đo coverage ---
+      - name: Cài Go (theo go.mod)
+        if: matrix.service == 'frontend'
+        uses: actions/setup-go@v7
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: Cài thư viện
-        run: pip install -r services/${{ matrix.service }}/requirements.txt -r services/${{ matrix.service }}/requirements-dev.txt
-      - name: Chạy test + coverage
-        run: pytest services/${{ matrix.service }} --cov=services/${{ matrix.service }} --cov-report=xml:coverage-${{ matrix.service }}.xml
+          go-version-file: services/frontend/go.mod
+          cache-dependency-path: services/frontend/go.sum
+      - name: Unit test + coverage (Go)
+        if: matrix.service == 'frontend'
+        working-directory: services/frontend
+        run: go test ./... -coverprofile=coverage-frontend.out
+
+      # --- recommendationservice: Python → cài đúng thư viện đã ghim + kiểm tra cú pháp ---
+      - name: Cài Python
+        if: matrix.service == 'recommendationservice'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Cài thư viện + kiểm tra cú pháp (Python)
+        if: matrix.service == 'recommendationservice'
+        working-directory: services/recommendationservice
+        run: |
+          pip install -r requirements.txt
+          python -m compileall -q .
+
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.service }}
-          path: coverage-${{ matrix.service }}.xml
+          path: services/${{ matrix.service }}/coverage-*.out
+          if-no-files-found: ignore
 
   # ===== [TV1] BẮT ĐẦU: job sonar (xem docs/team/01-TV1-DEVSECOPS-SONAR-TRIVY.md) =====
   sonar:
@@ -60,23 +88,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [frontend, api]
+        service: [frontend, recommendationservice]
     env:
       IS_MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build image (multi-stage), gắn phiên bản = commit SHA
-        run: |
-          docker build \
-            --build-arg APP_VERSION=${{ github.sha }} \
-            -t local/${{ matrix.service }}:${{ github.sha }} \
-            services/${{ matrix.service }}
+      - name: Build image (multi-stage, Dockerfile gốc của Online Boutique)
+        run: docker build -t local/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
 
-      - name: Kiểm tra image (kích thước, user chạy)
-        run: |
-          docker image ls local/${{ matrix.service }}
-          docker run --rm --entrypoint id local/${{ matrix.service }}:${{ github.sha }}
+      - name: Kiểm tra image
+        run: docker image ls local/${{ matrix.service }}
 
       # --- [TV1] Bỏ comment khi đã có .github/actions/trivy-scan ---
       # - uses: ./.github/actions/trivy-scan
@@ -133,12 +155,12 @@ jobs:
           repository: ${{ env.GITOPS_REPO }}
           token: ${{ secrets.GITOPS_TOKEN }}
 
-      - name: Cập nhật image tag bằng kustomize
+      - name: Thay image gốc bằng image nhóm build (kustomize)
         working-directory: microservices
         run: |
           kustomize edit set image \
-            frontend=${{ vars.ECR_REGISTRY }}/nt548/frontend:${{ github.sha }} \
-            api=${{ vars.ECR_REGISTRY }}/nt548/api:${{ github.sha }}
+            ${UPSTREAM_REGISTRY}/frontend=${{ vars.ECR_REGISTRY }}/nt548/frontend:${{ github.sha }} \
+            ${UPSTREAM_REGISTRY}/recommendationservice=${{ vars.ECR_REGISTRY }}/nt548/recommendationservice:${{ github.sha }}
           cat kustomization.yaml
 
       - name: Commit và push
@@ -147,5 +169,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add microservices/kustomization.yaml
           git diff --cached --quiet && { echo "Không có thay đổi"; exit 0; }
-          git commit -m "deploy: frontend, api -> ${GITHUB_SHA::7}"
+          git commit -m "deploy: frontend, recommendationservice -> ${GITHUB_SHA::7}"
           git push
