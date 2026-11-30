@@ -1,4 +1,0 @@
-# Thư viện chạy production (được đóng vào image)
-Flask==3.1.3
-gunicorn==27.0.1
-redis==8.1.0

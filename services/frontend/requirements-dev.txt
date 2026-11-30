@@ -1,3 +1,0 @@
-# Thư viện chỉ dùng khi test (KHÔNG đóng vào image)
-pytest==9.2.0
-pytest-cov==7.1.0
