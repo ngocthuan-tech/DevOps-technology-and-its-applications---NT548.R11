@@ -46,4 +46,4 @@ echo -n "    user: admin | mật khẩu: "
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
 echo
 echo "==> Địa chỉ app (Load Balancer, chờ 2–3 phút sau khi Pod chạy):"
-echo "    kubectl get svc frontend -n app"
+echo "    kubectl get svc frontend-external -n app"

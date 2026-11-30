@@ -6,8 +6,8 @@
 |---|---|---|---|---|
 | 1 | `nt548-network` | `network.yaml` | VPC, 2 public + 2 private subnet (2 AZ), IGW, **1 NAT**, S3 Gateway Endpoint | NAT ~$0.05/giờ |
 | 2 | `nt548-iam` | `iam.yaml` | Role cho EKS cluster, role cho node, OIDC + role cho GitHub Actions | Miễn phí |
-| 3 | `nt548-ecr` | `ecr.yaml` | Repo `nt548/frontend`, `nt548/api` (immutable tag, scan on push, giữ 10 image) | Gần như 0 |
-| 4 | `nt548-eks` | `eks.yaml` | EKS cluster + 2 node t3.medium ở private subnet + quyền kubectl cho TV3 | **~$0.20/giờ** |
+| 3 | `nt548-ecr` | `ecr.yaml` | Repo `nt548/frontend`, `nt548/recommendationservice` (immutable tag, scan on push, giữ 10 image) | Gần như 0 |
+| 4 | `nt548-eks` | `eks.yaml` | EKS cluster + 3 node t3.medium ở private subnet + quyền kubectl cho TV3 | **~$0.26/giờ** |
 
 ## Sơ đồ mạng
 
