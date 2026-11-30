@@ -13,7 +13,7 @@ Dev push/PR ─► GitHub Actions: test → SonarCloud → build (multi-stage) �
                      repo nt548-gitops (image tag) ◄──────── cập nhật tag ─────────────┘
                               │ ArgoCD (pull, tự đồng bộ)
                               ▼
-          Amazon EKS (2 node private subnet): frontend → api → redis
+          Amazon EKS (3 node private subnet): Online Boutique (11 microservice + Redis)
                               │
                     Prometheus + Grafana giám sát
 Hạ tầng: AWS CloudFormation (network / iam / eks / ecr) · Region ap-southeast-1
@@ -35,7 +35,7 @@ Hạ tầng: AWS CloudFormation (network / iam / eks / ecr) · Region ap-southea
 ## Cấu trúc repo
 
 ```
-services/            frontend + api (Flask), test, Dockerfile multi-stage
+services/            mã nguồn frontend (Go) + recommendationservice (Python) của Online Boutique
 infra/cloudformation network.yaml, iam.yaml, eks.yaml, ecr.yaml
 scripts/             deploy-infra.sh, destroy-infra.sh, bootstrap-argocd.sh
 ai-analyzer/         thành phần AI phân tích kết quả bảo mật
@@ -43,33 +43,20 @@ ai-analyzer/         thành phần AI phân tích kết quả bảo mật
 docs/                tổng quan, phân công, báo cáo, ảnh
 ```
 
-## Ứng dụng: NT548 Task Board
+## Ứng dụng: Online Boutique
 
-Bảng công việc (thêm, đánh dấu xong, xóa, lọc) kèm bảng **Hệ thống** hiển thị phiên bản (commit SHA), tên Pod đang phục vụ, trạng thái Redis và số lượt truy cập. Dùng để demo cân bằng tải giữa các Pod và rolling update theo GitOps.
+Nhóm dùng **[Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo)** v0.10.7 của Google (Apache License 2.0): cửa hàng trực tuyến gồm 11 microservice + Redis. Trọng tâm đồ án là quy trình DevSecOps, GitOps và hạ tầng, không phải phát triển ứng dụng. Chi tiết: `services/README.md`.
 
-```
-Trình duyệt ──► frontend (Flask, 8080) ──/api/*──► api (Flask, 5000) ──► redis (6379)
-               giao diện + chuyển tiếp           REST API công việc       lưu dữ liệu
-```
+| Thành phần | Cách triển khai |
+|---|---|
+| `frontend` (Go), `recommendationservice` (Python) | Build từ mã nguồn trong `services/` → test → (quét bảo mật) → ECR → GitOps |
+| 9 service còn lại + Redis | Image gốc đã ghim phiên bản v0.10.7, khai báo trong repo `nt548-gitops` |
+| Truy cập | Service `frontend-external` (LoadBalancer): `kubectl get svc frontend-external -n app` |
 
-| Service | Cổng | Endpoint |
-|---|---|---|
-| frontend | 8080 | `/` (giao diện), `/health`, `/api/*` (chuyển tiếp sang api) |
-| api | 5000 | `/health` (liveness), `/ready` (readiness), `/api/info`, `/api/visits`, `GET/POST /api/tasks`, `PATCH/DELETE /api/tasks/<id>` |
-| redis | 6379 | image chính thức `redis:7.4-alpine` |
-
-Biến môi trường: `APP_VERSION` (CI gắn = commit SHA), `API_URL`, `REDIS_HOST`, `REDIS_PORT`.
-
-### Chạy local
+### Chạy test ở máy
 ```bash
-docker compose up --build      # mở http://localhost:8080, F5 thấy số lượt tăng
-docker compose down
-```
-
-### Chạy test
-```bash
-pip install -r services/api/requirements.txt -r services/api/requirements-dev.txt
-pytest services/api --cov=services/api
+cd services/frontend && go test ./...                                   # cần Go
+cd services/recommendationservice && pip install -r requirements.txt && python -m compileall -q .
 ```
 
 ## Quy tắc làm việc

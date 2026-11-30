@@ -6,6 +6,7 @@ venv/
 .pytest_cache/
 .coverage
 coverage*.xml
+coverage-*.out
 
 # Bí mật — TUYỆT ĐỐI không commit
 .env

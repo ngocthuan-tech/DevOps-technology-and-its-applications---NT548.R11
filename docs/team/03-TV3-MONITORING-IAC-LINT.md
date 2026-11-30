@@ -238,7 +238,7 @@ data:
 ### Bước 3 (26/11 và 28/11): Lên EKS trong phiên chung
 1. Kết nối cluster theo mục 3, kiểm tra `kubectl get nodes` và `kubectl get applications -n argocd`.
 2. Mở PR vào `nt548-gitops` chứa 2 Application và dashboard. Thuận merge, ArgoCD tự sync.
-3. Theo dõi: `kubectl get pods -n monitoring -w`. Đếm tổng số Pod: `kubectl get pods -A --no-headers | wc -l`. Mỗi node t3.medium tối đa 17 Pod, 2 node là 34.
+3. Theo dõi: `kubectl get pods -n monitoring -w`. Đếm tổng số Pod: `kubectl get pods -A --no-headers | wc -l`. Mỗi node t3.medium tối đa 17 Pod, 3 node là 51. App Online Boutique đã chiếm khoảng 12 Pod.
 4. Truy cập Grafana:
    ```bash
    kubectl get svc -n monitoring                      # xác nhận tên service
@@ -246,13 +246,9 @@ data:
    ```
 5. Chụp ảnh 3 kịch bản:
    - **Bình thường:** dashboard NT548 Overview và dashboard có sẵn *Kubernetes / Compute Resources / Cluster*.
-   - **Tự phục hồi:** `kubectl delete pod -n app -l app=api` (kiểm tra nhãn thực tế bằng `kubectl get pods -n app --show-labels`), xem Pod mới được tạo lại.
-   - **Tạo tải:**
-     ```bash
-     kubectl run load -n app --rm -it --image=busybox --restart=Never -- \
-       sh -c "while true; do wget -q -O- http://frontend >/dev/null; done"
-     ```
-     Xem CPU của frontend/api tăng lên. Dừng bằng Ctrl+C.
+   - **Tự phục hồi:** `kubectl delete pod -n app -l app=recommendationservice` (kiểm tra nhãn thực tế bằng `kubectl get pods -n app --show-labels`), xem Pod mới được tạo lại.
+   - **Tạo tải:** Online Boutique có sẵn Pod `loadgenerator` liên tục giả lập người dùng mua hàng, nên dashboard CPU/RAM luôn có số liệu thật, không cần tự tạo tải.
+   - **ArgoCD tự sửa sai (selfHeal):** thử sửa tay `kubectl scale deploy frontend -n app --replicas=3`, rồi xem `kubectl get pods -n app -w`: ArgoCD thấy cluster lệch so với Git và đưa về đúng 1 Pod gần như ngay lập tức. Chụp màn hình, đây là điểm demo GitOps rất rõ.
 
 ### Bước 4 (27–29/11): Ghi chú kỹ thuật cho TV1
 `docs/monitoring.md`, **chỉ cần gạch đầu dòng**, không cần viết văn:

@@ -48,7 +48,7 @@ Bạn xây một **công cụ dòng lệnh bằng Python**. Công cụ đọc k�
 ```
 sonar (TV1) ──► artifact report-sonar          ─┐
 build-scan-push ► artifact report-trivy-frontend ├─► [ai-report] (BẠN) ─► Step Summary + comment PR
-               ► artifact report-trivy-api     ─┘     needs: [sonar, build-scan-push], if: always()
+               ► artifact report-trivy-recommendationservice ─┘     needs: [sonar, build-scan-push], if: always()
 ```
 Job của bạn chạy **kể cả khi các job trước fail**. Đây chính là lúc báo cáo AI có giá trị nhất.
 
@@ -68,7 +68,7 @@ python ai-analyzer/analyze.py \
 ### 4.2. File đầu vào trong `--reports-dir` (file nào cũng có thể thiếu hoặc rỗng)
 | File | Cấu trúc cần đọc |
 |---|---|
-| `trivy-frontend.json`, `trivy-api.json` | `Results[].Vulnerabilities[]`: `VulnerabilityID`, `PkgName`, `InstalledVersion`, `FixedVersion` (có thể rỗng), `Severity`, `Title`. Lưu ý `Vulnerabilities` có thể là `null` |
+| `trivy-frontend.json`, `trivy-recommendationservice.json` (đọc mọi file `trivy-*.json` có trong thư mục) | `Results[].Vulnerabilities[]`: `VulnerabilityID`, `PkgName`, `InstalledVersion`, `FixedVersion` (có thể rỗng), `Severity`, `Title`. Lưu ý `Vulnerabilities` có thể là `null` |
 | `sonar-issues.json` | `issues[]`: `rule`, `type` (BUG / VULNERABILITY / CODE_SMELL), `severity` (kiểu cũ), `impacts[]` (kiểu mới: `softwareQuality`, `severity`), `component`, `line`, `message` |
 | `sonar-hotspots.json` | `hotspots[]`: `ruleKey`, `vulnerabilityProbability` (HIGH / MEDIUM / LOW), `component`, `line`, `message`, `status` |
 | `sonar-qualitygate.json` | `projectStatus.status` (OK / ERROR / NONE), `projectStatus.conditions[]` |
@@ -81,7 +81,7 @@ class Finding:
     id: str              # CVE-2021-33503 | python:S5332 ...
     severity: str        # CRITICAL | HIGH | MEDIUM | LOW | INFO
     title: str
-    location: str        # "image api · urllib3 1.26.4" | "services/api/app.py:42"
+    location: str        # "image recommendationservice · urllib3 1.26.4" | "services/frontend/handlers.go:42"
     fix: str | None      # phiên bản đã vá (Trivy) hoặc None
     category: str        # "dependency" | "code" | "hotspot"
     services: list[str]  # ["api"], ["api", "frontend"] nếu trùng CVE ở cả hai
@@ -149,7 +149,7 @@ ai-analyzer/
 1. Cài Python 3.12, tạo virtualenv.
 2. Lấy **Gemini API key** trên Google AI Studio. **Không bật billing.** Lưu key trong biến môi trường máy, **không ghi vào code hay commit**.
 3. Đọc trang giới hạn của free tier (số request mỗi phút, mỗi ngày). Lưu ý: dữ liệu gửi qua free tier có thể được Google dùng để cải thiện sản phẩm, nên **không gửi secret hay mã nguồn nhạy cảm**.
-4. Trong lúc chờ mẫu từ TV1: cài Trivy và tự chạy `trivy image --format json -o ai-analyzer/samples/trivy-api.json nginx:1.19`. Với Sonar, tạo file mẫu nhỏ theo cấu trúc ở mục 4.2.
+4. Trong lúc chờ mẫu từ TV1: cài Trivy và tự chạy `trivy image --format json -o ai-analyzer/samples/trivy-recommendationservice.json nginx:1.19`. Với Sonar, tạo file mẫu nhỏ theo cấu trúc ở mục 4.2.
 
 ### Bước 1 (20–22/11): `parsers.py` + test
 - Viết hàm đọc từng loại file, trả về `list[Finding]`.
@@ -220,7 +220,7 @@ Thay khối `[TV2]` trong khung ở file 00:
       - run: pip install -r ai-analyzer/requirements.txt
       - uses: actions/download-artifact@v8
         with:
-          pattern: report-*           # report-sonar, report-trivy-frontend, report-trivy-api
+          pattern: report-*           # report-sonar, report-trivy-frontend, report-trivy-recommendationservice
           merge-multiple: true
           path: reports
       - name: Chạy AI analyzer
@@ -288,7 +288,7 @@ Thay khối `[TV2]` trong khung ở file 00:
 
 ### Bước S1 (22–23/11): Sơ đồ kiến trúc
 - Vẽ trên **draw.io (diagrams.net)**, miễn phí, bật bộ icon AWS (More Shapes → AWS).
-- **Sơ đồ 1, hạ tầng AWS:** Region Singapore → VPC → 2 AZ → mỗi AZ có 1 public subnet và 1 private subnet; Internet Gateway; NAT Gateway (chỉ ở 1 AZ); Load Balancer ở public subnet; 2 node EKS ở private subnet; ECR; S3 Gateway Endpoint. Tham khảo file 00 mục 4.
+- **Sơ đồ 1, hạ tầng AWS:** Region Singapore → VPC → 2 AZ → mỗi AZ có 1 public subnet và 1 private subnet; Internet Gateway; NAT Gateway (chỉ ở 1 AZ); Load Balancer ở public subnet; 3 node EKS ở private subnet; ECR; S3 Gateway Endpoint. Tham khảo file 00 mục 4.
 - **Sơ đồ 2, luồng DevSecOps + GitOps:** Dev → GitHub → GitHub Actions (test → SonarCloud → build → Trivy → AI/Gemini → ECR) → repo gitops → ArgoCD → EKS → Prometheus/Grafana. Tham khảo file 00 mục 2.
 - Lưu file `.drawio` và xuất `.png` vào `docs/images/03-kien-truc-*.png`. **Gửi Thuận duyệt trước 24/11.**
 

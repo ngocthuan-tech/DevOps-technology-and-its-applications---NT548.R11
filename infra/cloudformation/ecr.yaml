@@ -1,6 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  NT548 - Stack 3/4 (nt548-ecr): 2 repository ECR (nt548/frontend, nt548/api).
+  NT548 - Stack 3/4 (nt548-ecr): 2 repository ECR cho 2 service nhóm build từ mã nguồn
+  Online Boutique (nt548/frontend, nt548/recommendationservice).
 
 Parameters:
   ProjectName:
@@ -24,10 +25,10 @@ Resources:
       Tags:
         - { Key: Project, Value: !Ref ProjectName }
 
-  ApiRepository:
+  RecommendationRepository:
     Type: AWS::ECR::Repository
     Properties:
-      RepositoryName: !Sub "${ProjectName}/api"
+      RepositoryName: !Sub "${ProjectName}/recommendationservice"
       ImageTagMutability: IMMUTABLE
       ImageScanningConfiguration:
         ScanOnPush: true
@@ -43,8 +44,8 @@ Resources:
 Outputs:
   FrontendRepositoryUri:
     Value: !GetAtt FrontendRepository.RepositoryUri
-  ApiRepositoryUri:
-    Value: !GetAtt ApiRepository.RepositoryUri
+  RecommendationRepositoryUri:
+    Value: !GetAtt RecommendationRepository.RepositoryUri
   RegistryUri:
     Description: Dán giá trị này vào GitHub variable ECR_REGISTRY
     Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com"
