@@ -14,6 +14,11 @@ Quy tắc:
 Bắt đầu từ Bước 0.
 ```
 
+> 📌 **Cập nhật 30/11: nhóm đổi app sang [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo) (Google, Apache 2.0).** Nhiệm vụ của bạn **giữ nguyên**, chỉ khác các chi tiết liên quan tới app:
+> - Analyzer đọc **mọi file `trivy-*.json`** trong thư mục báo cáo; tên mới là `trivy-frontend.json` và `trivy-recommendationservice.json`.
+> - Sơ đồ kiến trúc: EKS **3 node**; app là Online Boutique (11 microservice + Redis); cửa vào là Service `frontend-external`.
+> - Kịch bản demo phút 5–8: thay đổi nhìn thấy trên giao diện Online Boutique (mục 10).
+
 ---
 
 ## 1. Vai trò và mục tiêu
@@ -84,7 +89,7 @@ class Finding:
     location: str        # "image recommendationservice · urllib3 1.26.4" | "services/frontend/handlers.go:42"
     fix: str | None      # phiên bản đã vá (Trivy) hoặc None
     category: str        # "dependency" | "code" | "hotspot"
-    services: list[str]  # ["api"], ["api", "frontend"] nếu trùng CVE ở cả hai
+    services: list[str]  # ["recommendationservice"], ["frontend", "recommendationservice"] nếu trùng CVE
     score: int = 0       # do prioritize.py tính
 ```
 
@@ -298,7 +303,7 @@ Thay khối `[TV2]` trong khung ở file 00:
 | 0–1 | Sơ đồ kiến trúc, luồng tổng thể | TV2 |
 | 1–2 | CloudFormation: 4 stack, VPC/subnet, EKS; `iac-lint` | Thuận + TV3 |
 | 2–5 | PR có thư viện lỗi → Sonar/Trivy chặn → báo cáo AI trên PR | TV1 + TV2 |
-| 5–8 | Sửa lỗi → merge → ECR → repo gitops đổi tag → ArgoCD sync → app hiện phiên bản mới | Thuận |
+| 5–8 | Sửa dòng chữ trên giao diện (`services/frontend/templates/header.html`) → merge → ECR → repo gitops đổi tag → ArgoCD sync → trang web Online Boutique đổi theo; `kubectl get deploy frontend -n app -o wide` thấy image tag mới | Thuận |
 | 8–10 | Grafana: dashboard, xóa Pod tự phục hồi, tạo tải | TV3 |
 
 Ghi rõ **từng lệnh, từng cửa sổ cần mở sẵn** cho mỗi bước, và **phương án dự phòng** khi lỗi (chuyển sang video do TV3 quay ngày 30/11). Lưu ở `docs/demo-script.md`. Cả nhóm diễn tập trong phiên 30/11.

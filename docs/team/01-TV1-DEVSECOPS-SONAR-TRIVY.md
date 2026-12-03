@@ -14,6 +14,12 @@ Quy tắc:
 Bắt đầu từ Bước 0.
 ```
 
+> 📌 **Cập nhật 30/11: nhóm đổi app sang [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo) (Google, Apache 2.0).** Nhiệm vụ của bạn **giữ nguyên**, chỉ khác các chi tiết liên quan tới app:
+> - 2 service nhóm build: `services/frontend` (Go) và `services/recommendationservice` (Python), thay cho `frontend`/`api` cũ.
+> - File báo cáo Trivy: `trivy-frontend.json`, `trivy-recommendationservice.json`.
+> - `sonar-project.properties`: dùng coverage Go (`coverage-frontend.out`) và coverage của `ai-analyzer` (mục Bước 2).
+> - Demo lỗ hổng: **sửa** dòng `urllib3==2.6.3` trong `services/recommendationservice/requirements.txt` (mục Bước 6).
+
 ---
 
 ## 1. Vai trò và mục tiêu

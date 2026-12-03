@@ -15,6 +15,12 @@ Quy tắc:
 Bắt đầu từ Bước 0.
 ```
 
+> 📌 **Cập nhật 30/11: nhóm đổi app sang [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo) (Google, Apache 2.0).** Nhiệm vụ của bạn **giữ nguyên**, chỉ khác các chi tiết liên quan tới app:
+> - App vẫn chạy trong namespace `app`, nên các câu PromQL `namespace="app"` giữ nguyên.
+> - Cluster có **3 node** (tối đa 51 Pod); Online Boutique chiếm khoảng 12 Pod.
+> - App có sẵn Pod `loadgenerator` tạo tải liên tục, dashboard luôn có số liệu (mục 7, bước 3).
+> - Bạn vẫn **không viết báo cáo**, chỉ giao ghi chú kỹ thuật + ảnh cho TV1.
+
 ---
 
 ## 1. Vai trò và mục tiêu
