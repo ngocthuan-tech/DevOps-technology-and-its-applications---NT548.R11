@@ -74,8 +74,122 @@ jobs:
   sonar:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - run: echo "Chỗ chờ - TV1 thay bằng SonarCloud scan + Quality Gate"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download frontend coverage
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Set up Python for AI analyzer coverage
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      # TV2's analyzer is still a placeholder in this branch. Run its tests once
+      # requirements and tests exist; do not mask failures after they are added.
+      - name: Run AI analyzer tests and collect coverage when available
+        shell: bash
+        run: |
+          if [[ -f ai-analyzer/requirements.txt ]] && \
+             find ai-analyzer -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print -quit | grep -q .; then
+            python -m pip install -r ai-analyzer/requirements.txt pytest-cov
+            python -m pytest ai-analyzer --cov=ai-analyzer --cov-report=xml:coverage-ai.xml
+          else
+            echo "AI analyzer requirements/tests are not present yet; skipping Python coverage."
+          fi
+
+      - name: Validate SonarCloud configuration
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          test -n "$SONAR_TOKEN" || { echo "SONAR_TOKEN secret is missing"; exit 1; }
+          test -n "$SONAR_ORGANIZATION" || { echo "SONAR_ORGANIZATION variable is missing"; exit 1; }
+          test -n "$SONAR_PROJECT_KEY" || { echo "SONAR_PROJECT_KEY variable is missing"; exit 1; }
+
+      - name: SonarCloud scan and Quality Gate
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+
+      - name: Export SonarCloud reports for AI
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          PR: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          mkdir -p reports
+
+          if [[ -z "$SONAR_TOKEN" || -z "$KEY" ]]; then
+            echo "::warning::SonarCloud credentials or project key are unavailable; reports cannot be exported."
+            exit 0
+          fi
+
+          API="https://sonarcloud.io/api"
+          # Leave a report absent on API failure, rather than implying a clean scan.
+          # TV2's parser accepts missing reports (docs/00-tong-quan.md section 5.4).
+          export_report() {
+            local output="$1"
+            shift
+            if curl --fail --silent --show-error --retry 2 \
+                --connect-timeout 10 --max-time 60 --user "$SONAR_TOKEN:" --get \
+                "$@" --output "$output.tmp"; then
+              mv "$output.tmp" "$output"
+            else
+              rm -f "$output.tmp"
+              echo "::warning::Could not export $output; the report is unavailable."
+            fi
+          }
+
+          if [[ -n "$PR" ]]; then
+            SCOPE_NAME=pullRequest
+            SCOPE_VALUE="$PR"
+          else
+            SCOPE_NAME=branch
+            SCOPE_VALUE="${GITHUB_REF_NAME}"
+          fi
+
+          export_report reports/sonar-issues.json \
+            --data-urlencode "componentKeys=$KEY" \
+            --data-urlencode "resolved=false" \
+            --data-urlencode "ps=500" \
+            --data-urlencode "$SCOPE_NAME=$SCOPE_VALUE" \
+            "$API/issues/search"
+
+          export_report reports/sonar-hotspots.json \
+            --data-urlencode "projectKey=$KEY" \
+            --data-urlencode "ps=500" \
+            --data-urlencode "$SCOPE_NAME=$SCOPE_VALUE" \
+            "$API/hotspots/search"
+
+          export_report reports/sonar-qualitygate.json \
+            --data-urlencode "projectKey=$KEY" \
+            --data-urlencode "$SCOPE_NAME=$SCOPE_VALUE" \
+            "$API/qualitygates/project_status"
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-sonar
+          path: reports/sonar-*.json
+          if-no-files-found: ignore
   # ===== [TV1] KẾT THÚC =====
 
   # ===== [Thuận] Build image → quét (TV1) → push ECR (chỉ khi push vào main) =====
@@ -100,17 +214,17 @@ jobs:
       - name: Kiểm tra image
         run: docker image ls local/${{ matrix.service }}
 
-      # --- [TV1] Bỏ comment khi đã có .github/actions/trivy-scan ---
-      # - uses: ./.github/actions/trivy-scan
-      #   with:
-      #     image-ref: local/${{ matrix.service }}:${{ github.sha }}
-      #     service: ${{ matrix.service }}
-      # - if: always()
-      #   uses: actions/upload-artifact@v7
-      #   with:
-      #     name: report-trivy-${{ matrix.service }}
-      #     path: reports/trivy-${{ matrix.service }}.json
-      #     if-no-files-found: ignore
+      - name: Scan built image with Trivy
+        uses: ./.github/actions/trivy-scan
+        with:
+          image-ref: local/${{ matrix.service }}:${{ github.sha }}
+          service: ${{ matrix.service }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-trivy-${{ matrix.service }}
+          path: reports/trivy-${{ matrix.service }}.json
+          if-no-files-found: ignore
 
       # --- Đăng nhập AWS bằng OIDC: KHÔNG có access key nào trong GitHub ---
       - name: Đăng nhập AWS (OIDC)
