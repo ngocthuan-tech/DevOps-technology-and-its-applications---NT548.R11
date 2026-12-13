@@ -1,0 +1,33 @@
+# Quét hạ tầng CloudFormation (TV3). Workflow riêng, không sửa ci.yml.
+name: iac-lint
+on:
+  pull_request:
+    paths: ["infra/cloudformation/**", ".github/workflows/iac-lint.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/cloudformation/**", ".github/workflows/iac-lint.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cfn-lint:                       # CỔNG CHẶN: template sai thì pipeline đỏ
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install "cfn-lint==1.63.0"
+      - name: Kiểm tra cú pháp và thuộc tính template
+        run: cfn-lint infra/cloudformation/*.yaml --regions ap-southeast-1
+
+  checkov:                        # CHỈ CẢNH BÁO: không chặn
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install "checkov==3.4.15"
+      - name: Quét cấu hình bảo mật
+        run: checkov -d infra/cloudformation --framework cloudformation --soft-fail
