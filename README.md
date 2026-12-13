@@ -71,7 +71,7 @@ cd services/recommendationservice && pip install -r requirements.txt && python -
 | Nguyễn Ngọc Thuận | Hạ tầng (CloudFormation, EKS), CI, GitOps, tích hợp |
 | TV1 | DevSecOps (SonarCloud, Trivy), ghép báo cáo |
 | TV2 | AI Security Analyzer, slide |
-| TV3 | Giám sát (Prometheus/Grafana), quét IaC, vận hành demo |
+| Đào Quốc Huy | Giám sát (Prometheus/Grafana), quét IaC, vận hành demo |
 
 ## License
 MIT
