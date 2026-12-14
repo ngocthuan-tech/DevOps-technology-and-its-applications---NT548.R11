@@ -17,3 +17,5 @@ kubeconfig*
 
 # Báo cáo sinh ra khi chạy pipeline/local
 reports/
+
+.venv-lint/
