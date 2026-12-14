@@ -1,0 +1,27 @@
+{
+  "paging": {
+    "pageIndex": 1,
+    "pageSize": 100,
+    "total": 2
+  },
+  "hotspots": [
+    {
+      "key": "AYhotspot0001",
+      "ruleKey": "python:S4507",
+      "vulnerabilityProbability": "HIGH",
+      "component": "ngocthuan-tech_nt548-app:services/recommendationservice/recommendation_server.py",
+      "line": 55,
+      "message": "Make sure this debug feature is deactivated before delivering the code in production.",
+      "status": "TO_REVIEW"
+    },
+    {
+      "key": "AYhotspot0002",
+      "ruleKey": "go:S5122",
+      "vulnerabilityProbability": "MEDIUM",
+      "component": "ngocthuan-tech_nt548-app:services/frontend/middleware.go",
+      "line": 73,
+      "message": "Make sure that enabling CORS is safe here.",
+      "status": "TO_REVIEW"
+    }
+  ]
+}

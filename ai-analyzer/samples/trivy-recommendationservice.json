@@ -1,0 +1,67 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "local/recommendationservice:sample",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "local/recommendationservice:sample (debian 12.5)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2024-3094",
+          "PkgName": "openssl",
+          "InstalledVersion": "3.0.11-1~deb12u2",
+          "FixedVersion": "3.0.11-1~deb12u3",
+          "Severity": "CRITICAL",
+          "Title": "openssl: Buffer overflow in TLS handshake parsing"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-4911",
+          "PkgName": "libc6",
+          "InstalledVersion": "2.36-9+deb12u1",
+          "FixedVersion": "2.36-9+deb12u3",
+          "Severity": "MEDIUM",
+          "Title": "glibc: buffer overflow in ld.so leading to privilege escalation"
+        }
+      ]
+    },
+    {
+      "Target": "requirements.txt",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-33503",
+          "PkgName": "urllib3",
+          "InstalledVersion": "1.26.4",
+          "FixedVersion": "1.26.5",
+          "Severity": "HIGH",
+          "Title": "python-urllib3: ReDoS in the parsing of authority part of URL"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-32681",
+          "PkgName": "requests",
+          "InstalledVersion": "2.28.2",
+          "FixedVersion": "2.31.0",
+          "Severity": "MEDIUM",
+          "Title": "python-requests: Unintended leak of Proxy-Authorization header"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-44487",
+          "PkgName": "grpcio",
+          "InstalledVersion": "1.58.0",
+          "FixedVersion": "1.59.0",
+          "Severity": "HIGH",
+          "Title": "HTTP/2: Multiple HTTP/2 enabled web servers are vulnerable to a DDoS attack (Rapid Reset Attack)"
+        }
+      ]
+    },
+    {
+      "Target": "empty-target",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": null
+    }
+  ]
+}
