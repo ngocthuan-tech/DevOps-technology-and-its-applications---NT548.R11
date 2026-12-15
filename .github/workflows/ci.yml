@@ -249,11 +249,44 @@ jobs:
   # ===== [TV2] BẮT ĐẦU: job ai-report (xem docs/team/02-TV2-AI-SECURITY-ANALYZER.md) =====
   ai-report:
     needs: [sonar, build-scan-push]
-    if: always()
+    if: always()                      # chạy cả khi Sonar/Trivy fail
     runs-on: ubuntu-latest
-    continue-on-error: true    # AI lỗi cũng không làm đỏ pipeline
+    continue-on-error: true           # AI không bao giờ làm đỏ pipeline
+    permissions:
+      contents: read
+      pull-requests: write            # để comment vào PR
     steps:
-      - run: echo "Chỗ chờ - TV2 thay bằng AI Security Analyzer"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện cho AI analyzer
+        run: pip install -r ai-analyzer/requirements.txt
+      - name: Tải báo cáo JSON từ Sonar và Trivy
+        uses: actions/download-artifact@v8
+        with:
+          pattern: report-*           # report-sonar, report-trivy-frontend, report-trivy-recommendationservice
+          merge-multiple: true
+          path: reports
+      - name: Chạy AI analyzer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python ai-analyzer/analyze.py --reports-dir reports --output reports/ai-security-report.md
+      - name: Đưa báo cáo lên Summary
+        run: cat reports/ai-security-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment vào PR (sửa comment cũ thay vì tạo mới)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --edit-last --body-file reports/ai-security-report.md \
+          || gh pr comment ${{ github.event.pull_request.number }} --body-file reports/ai-security-report.md
+      - name: Lưu artifact báo cáo bảo mật AI
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-security-report    # KHÔNG có tiền tố report- để không lẫn với dữ liệu đầu vào
+          path: reports/ai-security-report.md
   # ===== [TV2] KẾT THÚC =====
 
   # ===== [Thuận] GitOps: ghi image tag mới vào repo nt548-gitops → ArgoCD tự kéo về =====

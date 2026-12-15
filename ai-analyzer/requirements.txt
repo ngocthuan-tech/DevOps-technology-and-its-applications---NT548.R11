@@ -1,0 +1,3 @@
+# Thư viện cho AI Security Analyzer (ghim phiên bản để CI và local chạy giống nhau)
+google-genai==3.9.0
+pytest==9.2.0

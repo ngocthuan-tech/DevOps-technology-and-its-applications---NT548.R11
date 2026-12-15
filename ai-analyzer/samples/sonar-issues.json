@@ -1,0 +1,54 @@
+{
+  "total": 4,
+  "p": 1,
+  "ps": 100,
+  "issues": [
+    {
+      "key": "AY1234567890abcdef01",
+      "rule": "python:S5332",
+      "severity": "CRITICAL",
+      "type": "VULNERABILITY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "HIGH"
+        }
+      ],
+      "component": "ngocthuan-tech_nt548-app:services/recommendationservice/client.py",
+      "line": 31,
+      "message": "Using cleartext protocols is security-sensitive. Use an encrypted gRPC channel instead."
+    },
+    {
+      "key": "AY1234567890abcdef02",
+      "rule": "go:S2068",
+      "severity": "BLOCKER",
+      "type": "VULNERABILITY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "BLOCKER"
+        }
+      ],
+      "component": "ngocthuan-tech_nt548-app:services/frontend/handlers.go",
+      "line": 42,
+      "message": "Hard-coded credentials are security-sensitive."
+    },
+    {
+      "key": "AY1234567890abcdef03",
+      "rule": "go:S3776",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "component": "ngocthuan-tech_nt548-app:services/frontend/rpc.go",
+      "line": 108,
+      "message": "Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed."
+    },
+    {
+      "key": "AY1234567890abcdef04",
+      "rule": "python:S1481",
+      "severity": "MINOR",
+      "type": "BUG",
+      "component": "ngocthuan-tech_nt548-app:services/recommendationservice/recommendation_server.py",
+      "message": "Remove the unused local variable 'debug_flag'."
+    }
+  ]
+}
