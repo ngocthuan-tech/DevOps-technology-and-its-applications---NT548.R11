@@ -35,7 +35,9 @@ FROM base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+# apk upgrade: vá các gói Alpine (openssl, musl, busybox, zlib...) mà Trivy báo HIGH
 RUN apk update \
+    && apk upgrade --no-cache \
     && apk add --no-cache libstdc++ \
     && rm -rf /var/cache/apk/*
 
@@ -44,6 +46,10 @@ WORKDIR /recommendationservice
 
 # Grab packages from builder
 COPY --from=builder /usr/local/lib/python3.14/ /usr/local/lib/python3.14/
+
+# App không cần pip lúc chạy. Gỡ pip để bỏ các thư viện cũ nó mang theo
+# (certifi, msgpack, urllib3, setuptools) mà Trivy báo lỗ hổng
+RUN python -m pip uninstall -y pip
 
 # Add the application
 COPY . .

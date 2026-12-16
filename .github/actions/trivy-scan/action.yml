@@ -1,0 +1,50 @@
+name: trivy-scan
+description: Scan a built image, save the complete JSON report, and block fixed HIGH/CRITICAL vulnerabilities.
+inputs:
+  image-ref:
+    description: Locally built image reference to scan.
+    required: true
+  service:
+    description: Service name used in the report filename.
+    required: true
+  gate-severity:
+    description: Severities that fail the gate when a fix is available.
+    required: false
+    default: HIGH,CRITICAL
+runs:
+  using: composite
+  steps:
+    - name: Create reports directory
+      shell: bash
+      run: mkdir -p reports
+
+    # CVE findings do not fail this step; scanner errors still fail the job.
+    # Ignore exceptions apply only to the gate, so AI receives every finding.
+    - name: Trivy full JSON report
+      uses: aquasecurity/trivy-action@v0.36.0
+      env:
+        TRIVY_IGNOREFILE: /dev/null
+        TRIVY_IMAGE_SRC: docker
+      with:
+        image-ref: ${{ inputs.image-ref }}
+        scanners: vuln
+        format: json
+        output: reports/trivy-${{ inputs.service }}.json
+        severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+        ignore-unfixed: false
+        exit-code: "0"
+
+    # Gate only on vulnerabilities with a known fix.
+    - name: Trivy vulnerability gate
+      uses: aquasecurity/trivy-action@v0.36.0
+      env:
+        TRIVY_IMAGE_SRC: docker
+      with:
+        image-ref: ${{ inputs.image-ref }}
+        scanners: vuln
+        format: table
+        severity: ${{ inputs.gate-severity }}
+        ignore-unfixed: true
+        exit-code: "1"
+        trivyignores: .trivyignore
+        skip-setup-trivy: true
