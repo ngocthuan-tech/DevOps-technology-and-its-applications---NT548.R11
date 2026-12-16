@@ -16,7 +16,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # Go 1.27.3 vá lỗ hổng thư viện chuẩn crypto/x509 mà Trivy báo HIGH (bản 1.27.0 bị chặn)
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 WORKDIR /src
