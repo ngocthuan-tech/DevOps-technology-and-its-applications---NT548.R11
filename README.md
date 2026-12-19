@@ -3,7 +3,6 @@
 **Đồ án môn NT548.R11 – Công nghệ DevOps và Ứng dụng (UIT)**
 Xây dựng quy trình DevSecOps tích hợp AI và phân phối tự động GitOps cho ứng dụng Microservices trên AWS EKS.
 
-> 📌 **Thành viên nhóm đọc `docs/00-tong-quan.md` trước tiên.** Phần việc của từng người nằm trong `docs/team/`.
 
 ## Kiến trúc tổng quan
 
