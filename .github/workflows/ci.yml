@@ -13,7 +13,6 @@ permissions:
 env:
   AWS_REGION: ap-southeast-1
   GITOPS_REPO: ngocthuan-tech/nt548-gitops
-  # Tên image gốc trong manifest Online Boutique; kustomize thay chúng bằng image nhóm build
   UPSTREAM_REGISTRY: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo
 
 jobs:
@@ -26,7 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # --- frontend: Go → chạy unit test có sẵn + đo coverage ---
       - name: Cài Go (theo go.mod)
         if: matrix.service == 'frontend'
         uses: actions/setup-go@v7
@@ -38,7 +36,6 @@ jobs:
         working-directory: services/frontend
         run: go test ./... -coverprofile=coverage-frontend.out
 
-      # --- recommendationservice: Python → cài đúng thư viện đã ghim + kiểm tra cú pháp ---
       - name: Cài Python
         if: matrix.service == 'recommendationservice'
         uses: actions/setup-python@v7
@@ -78,8 +75,6 @@ jobs:
         with:
           python-version: "3.14"
 
-      # TV2's analyzer is still a placeholder in this branch. Run its tests once
-      # requirements and tests exist; do not mask failures after they are added.
       - name: Run AI analyzer tests and collect coverage when available
         shell: bash
         run: |
@@ -129,8 +124,6 @@ jobs:
           fi
 
           API="https://sonarcloud.io/api"
-          # Leave a report absent on API failure, rather than implying a clean scan.
-          # TV2's parser accepts missing reports (docs/00-tong-quan.md section 5.4).
           export_report() {
             local output="$1"
             shift
@@ -210,7 +203,6 @@ jobs:
           path: reports/trivy-${{ matrix.service }}.json
           if-no-files-found: ignore
 
-      # --- Đăng nhập AWS bằng OIDC: KHÔNG có access key nào trong GitHub ---
       - name: Đăng nhập AWS (OIDC)
         if: env.IS_MAIN_PUSH == 'true'
         uses: aws-actions/configure-aws-credentials@v6
