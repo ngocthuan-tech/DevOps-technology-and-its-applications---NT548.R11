@@ -1,15 +1,3 @@
-# Pipeline CI của đồ án NT548 (xem docs/00-tong-quan.md mục 5.3)
-# Chủ sở hữu: Thuận. TV1, TV2 chỉ sửa trong khối có tên mình, và sửa qua PR.
-#
-# Ứng dụng: Online Boutique (Google, Apache 2.0). Nhóm build từ mã nguồn 2 service:
-#   - frontend               (Go)      → ECR nt548/frontend
-#   - recommendationservice  (Python)  → ECR nt548/recommendationservice
-# Các service còn lại dùng image gốc đã ghim phiên bản (xem repo nt548-gitops).
-#
-# Cần có trước khi merge file này:
-#   Secret   AWS_ROLE_ARN  (output GitHubActionsRoleArn của stack nt548-iam)
-#   Secret   GITOPS_TOKEN  (fine-grained PAT, quyền Contents: Read and write trên repo nt548-gitops)
-#   Variable ECR_REGISTRY  (output RegistryUri của stack nt548-ecr)
 name: ci
 
 on:
