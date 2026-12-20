@@ -58,7 +58,6 @@ jobs:
           path: services/${{ matrix.service }}/coverage-*.out
           if-no-files-found: ignore
 
-  # ===== [TV1] BẮT ĐẦU: job sonar (xem docs/team/01-TV1-DEVSECOPS-SONAR-TRIVY.md) =====
   sonar:
     needs: test
     runs-on: ubuntu-latest
@@ -178,9 +177,7 @@ jobs:
           name: report-sonar
           path: reports/sonar-*.json
           if-no-files-found: ignore
-  # ===== [TV1] KẾT THÚC =====
 
-  # ===== [Thuận] Build image → quét (TV1) → push ECR (chỉ khi push vào main) =====
   build-scan-push:
     needs: sonar
     runs-on: ubuntu-latest
@@ -234,7 +231,6 @@ jobs:
           docker tag local/${{ matrix.service }}:${{ github.sha }} "$IMAGE"
           docker push "$IMAGE"
 
-  # ===== [TV2] BẮT ĐẦU: job ai-report (xem docs/team/02-TV2-AI-SECURITY-ANALYZER.md) =====
   ai-report:
     needs: [sonar, build-scan-push]
     if: always()                      # chạy cả khi Sonar/Trivy fail
@@ -275,10 +271,7 @@ jobs:
         with:
           name: ai-security-report    # KHÔNG có tiền tố report- để không lẫn với dữ liệu đầu vào
           path: reports/ai-security-report.md
-  # ===== [TV2] KẾT THÚC =====
 
-  # ===== [Thuận] GitOps: ghi image tag mới vào repo nt548-gitops → ArgoCD tự kéo về =====
-  # CI KHÔNG chạy kubectl, KHÔNG có quyền vào cluster (mô hình pull).
   update-gitops:
     needs: build-scan-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
